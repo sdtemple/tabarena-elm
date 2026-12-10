@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,10 +48,12 @@ def run_eval_for_new_models(
     from tabarena.website.website_format import format_leaderboard
 
     df = []
-    for model in models:
+    num_models = len(models)
+    for i, model in enumerate(models, start=1):
         if not model.only_load_cache:
             cls = model.method
-            print(model)
+            print(f"[{i}/{num_models}] Starting method '{cls}' (path_raw={model.path_raw})...")
+            start_time = time.monotonic()
             end_to_end = EndToEndSingle.from_path_raw(
                 path_raw=model.path_raw / "data",
                 name_suffix=model.new_result_prefix,
@@ -66,6 +69,11 @@ def run_eval_for_new_models(
                 num_cpus=8,
             )
             df.append(end_to_end.model_results)
+            elapsed = time.monotonic() - start_time
+            print(
+                f"[{i}/{num_models}] Completed method '{cls}' in {elapsed:.1f}s "
+                f"({len(end_to_end.model_results)} result rows)"
+            )
             method_name_from_metadata = end_to_end_result.method_metadata.method
             if model.new_result_prefix is not None:
                 method_name_from_metadata = method_name_from_metadata.replace(model.new_result_prefix, "")
