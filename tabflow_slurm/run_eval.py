@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +19,24 @@ DATASET_SUBSETS = {
     "multiclass": ["multiclass"],
     "regression": ["regression"],
 }
+
+
+def _contains_results_pkl(path: Path) -> bool:
+    """Check whether `results.pkl` exists anywhere under `path`, following symlinks.
+
+    `Path.rglob`/`Path.glob` do not descend into symlinked subdirectories on Python
+    < 3.13, which would silently miss results laid out via symlinked method/config/
+    task folders, so this walks with `followlinks=True` instead.
+
+    Parameters
+    ----------
+    path : Path
+        Example call: `_contains_results_pkl(Path("/lustre/scratch5/sdtemple/output/method_a/data"))`
+    """
+    for _, _, filenames in os.walk(path, followlinks=True):
+        if any(name.endswith("results.pkl") for name in filenames):
+            return True
+    return False
 
 
 def discover_methods(results_dir: Path) -> list[str]:
@@ -39,7 +58,7 @@ def discover_methods(results_dir: Path) -> list[str]:
         if not child.is_dir():
             continue
         data_dir = child / "data"
-        if data_dir.is_dir() and any(data_dir.rglob("*results.pkl")):
+        if data_dir.is_dir() and _contains_results_pkl(data_dir):
             methods.append(child.name)
     return methods
 
@@ -194,7 +213,7 @@ if __name__ == "__main__":
     models = []
     for method in methods:
         data_dir = results_dir / method / "data"
-        if not data_dir.is_dir() or not any(data_dir.rglob("*results.pkl")):
+        if not data_dir.is_dir() or not _contains_results_pkl(data_dir):
             print(f"Skipping '{method}': no results.pkl files found under {data_dir}")
             continue
         models.append(
