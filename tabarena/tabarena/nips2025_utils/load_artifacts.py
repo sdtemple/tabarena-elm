@@ -20,10 +20,16 @@ def _rename_load(file_obj):
     return _RenameUnpickler(file_obj).load()
 
 
-def load_and_align(path, convert_to_holdout: bool = False) -> BaselineResult:
-    with open(path, "rb") as f:
-        data: dict | BaselineResult = _rename_load(f)
-        # data: dict | BaselineResult = pickle.load(f)  # TODO: Use this once all the legacy artifacts are fixed
+def load_and_align(path, convert_to_holdout: bool = False) -> BaselineResult | None:
+    try:
+        with open(path, "rb") as f:
+            data: dict | BaselineResult = _rename_load(f)
+            # data: dict | BaselineResult = pickle.load(f)  # TODO: Use this once all the legacy artifacts are fixed
+    except (EOFError, pickle.UnpicklingError) as e:
+        # A truncated/empty pickle (e.g. from a killed job) shouldn't take down the
+        # whole run; skip it like a missing result and let the caller know which file.
+        print(f"WARNING: Skipping corrupted/unreadable result file '{path}': {type(e).__name__}: {e}")
+        return None
 
     data_aligned = BaselineResult.from_dict(data)
     if convert_to_holdout:
@@ -46,13 +52,18 @@ def load_all_artifacts(
             }
         )
 
-    results_lst: list[BaselineResult] = parallel_for(
+    results_lst: list[BaselineResult | None] = parallel_for(
         f=load_and_align,
         inputs=file_paths_lst,
         engine=engine,
         progress_bar=progress_bar,
         desc=f"Loading raw artifacts"
     )
+    num_loaded = len(results_lst)
+    results_lst = [r for r in results_lst if r is not None]
+    num_skipped = num_loaded - len(results_lst)
+    if num_skipped:
+        print(f"Skipped {num_skipped}/{num_loaded} corrupted/unreadable result file(s) (see warnings above).")
     return results_lst
 
 
