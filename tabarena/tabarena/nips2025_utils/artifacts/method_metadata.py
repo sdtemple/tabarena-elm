@@ -253,12 +253,12 @@ class MethodMetadata:
         unique_model_types = result_df["model_type"].unique()
         assert len(unique_model_types) == 1, f"MethodMetadata requires exactly 1 model type, found: {unique_model_types}"
 
-        unique_num_gpus = result_df["num_gpus"].unique()
-        assert len(unique_num_gpus) == 1
-        num_gpus = unique_num_gpus[0]
-
+        # `num_gpus` reflects the resources an individual run actually received at
+        # execution time, which can vary across folds/configs of the same method
+        # (e.g. cluster scheduling), so we don't require a single uniform value.
         if compute is None:
-            compute: Literal["cpu", "gpu"] = "cpu" if num_gpus == 0 else "gpu"
+            any_gpu_used = bool((result_df["num_gpus"] > 0).any())
+            compute: Literal["cpu", "gpu"] = "gpu" if any_gpu_used else "cpu"
 
         unique_ag_key = result_df["ag_key"].unique()
         assert len(unique_ag_key) == 1
