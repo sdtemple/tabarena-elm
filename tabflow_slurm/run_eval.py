@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -39,6 +40,26 @@ def _contains_results_pkl(path: Path) -> bool:
     return False
 
 
+def _method_data_dir_if_present(results_dir: Path, method: str) -> Path | None:
+    """Return `results_dir/<method>/data` if it has a raw result, printing progress.
+
+    This check can be slow on a network filesystem for a method with few or zero
+    results, since it has to walk its entire (possibly symlinked) subtree to confirm
+    there is nothing there, so it prints before and after each check with timing.
+    """
+    data_dir = results_dir / method / "data"
+    if not data_dir.is_dir():
+        return None
+
+    print(f"Checking '{method}' for results...", flush=True)
+    start = time.monotonic()
+    found = _contains_results_pkl(data_dir)
+    elapsed = time.monotonic() - start
+    status = "found results" if found else "no results.pkl found"
+    print(f"  '{method}': {status} ({elapsed:.1f}s)", flush=True)
+    return data_dir if found else None
+
+
 def discover_methods(results_dir: Path) -> list[str]:
     """Find method subfolders of `results_dir` that have at least one raw result.
 
@@ -57,8 +78,7 @@ def discover_methods(results_dir: Path) -> list[str]:
     for child in sorted(results_dir.iterdir()):
         if not child.is_dir():
             continue
-        data_dir = child / "data"
-        if data_dir.is_dir() and _contains_results_pkl(data_dir):
+        if _method_data_dir_if_present(results_dir, child.name) is not None:
             methods.append(child.name)
     return methods
 
@@ -99,15 +119,21 @@ def find_missing_results(results_dir: Path, methods: list[str]) -> pd.DataFrame:
 
     missing_rows = []
     for method, configs in method_configs.items():
+        print(f"Checking for missing results: '{method}' ({len(configs)} config(s))...", flush=True)
+        start = time.monotonic()
         data_dir = results_dir / method / "data"
+        method_missing_rows = []
         for config in configs:
-            missing_rows += _missing_rows_for_config(
+            method_missing_rows += _missing_rows_for_config(
                 config_dir=data_dir / config,
                 method=method,
                 config=config,
                 tids=observed_tids,
                 task_metadata=task_metadata,
             )
+        missing_rows += method_missing_rows
+        elapsed = time.monotonic() - start
+        print(f"  '{method}': {len(method_missing_rows)} missing row(s) ({elapsed:.1f}s)", flush=True)
 
     return pd.DataFrame(
         missing_rows,
@@ -125,12 +151,16 @@ def _scan_method_configs(
         data_dir = results_dir / method / "data"
         if not data_dir.is_dir():
             continue
+        print(f"Scanning configs for '{method}'...", flush=True)
+        start = time.monotonic()
         configs = sorted(p.name for p in data_dir.iterdir() if p.is_dir())
         method_configs[method] = configs
         for config in configs:
             for tid_dir in (data_dir / config).iterdir():
                 if tid_dir.is_dir() and tid_dir.name.isdigit():
                     observed_tids.add(int(tid_dir.name))
+        elapsed = time.monotonic() - start
+        print(f"  '{method}': {len(configs)} config(s) found ({elapsed:.1f}s)", flush=True)
     return method_configs, observed_tids
 
 
@@ -203,22 +233,35 @@ if __name__ == "__main__":
         help="Directory to write evaluation figures/leaderboards to. Defaults to "
         "`evals/<results_dir name>/<dataset>` next to this script.",
     )
+    parser.add_argument(
+        "--skip_missing_report",
+        action="store_true",
+        help="Skip scanning for missing (method, config, task, fold) results.pkl files. "
+        "That scan can be slow on a large/networked results_dir; use this to go "
+        "straight to evaluation.",
+    )
 
     args = parser.parse_args()
     results_dir = Path(args.results_dir)
 
-    methods = discover_methods(results_dir) if args.methods == ["all"] else args.methods
-    print(f"Evaluating methods: {methods}")
-
-    models = []
-    for method in methods:
-        data_dir = results_dir / method / "data"
-        if not data_dir.is_dir() or not _contains_results_pkl(data_dir):
-            print(f"Skipping '{method}': no results.pkl files found under {data_dir}")
-            continue
-        models.append(
+    if args.methods == ["all"]:
+        methods = discover_methods(results_dir)
+        print(f"Evaluating methods: {methods}")
+        models = [
             ModelMetadata(path_raw=results_dir / method, method=method, only_load_cache=False)
-        )
+            for method in methods
+        ]
+    else:
+        methods = args.methods
+        print(f"Evaluating methods: {methods}")
+        models = []
+        for method in methods:
+            if _method_data_dir_if_present(results_dir, method) is None:
+                print(f"Skipping '{method}': no results.pkl files found under {results_dir / method / 'data'}")
+                continue
+            models.append(
+                ModelMetadata(path_raw=results_dir / method, method=method, only_load_cache=False)
+            )
 
     if not models:
         raise ValueError(f"No methods with results found under {results_dir}")
@@ -228,18 +271,24 @@ if __name__ == "__main__":
     fig_dir.mkdir(parents=True, exist_ok=True)
     print("FIGS:", fig_dir)
 
-    missing_results = find_missing_results(results_dir, methods)
-    missing_results_path = fig_dir / "missing_results.csv"
-    missing_results.to_csv(missing_results_path, index=False)
-    print(f"{len(missing_results)} missing (method, config, task, repeat, fold) rows written to {missing_results_path}")
-    if not missing_results.empty:
+    if args.skip_missing_report:
+        print("Skipping missing-results scan (--skip_missing_report).")
+    else:
+        missing_results = find_missing_results(results_dir, methods)
+        missing_results_path = fig_dir / "missing_results.csv"
+        missing_results.to_csv(missing_results_path, index=False)
         print(
-            missing_results.groupby(["method", "problem_type"])
-            .size()
-            .rename("num_missing")
-            .reset_index()
-            .to_string(index=False)
+            f"{len(missing_results)} missing (method, config, task, repeat, fold) "
+            f"rows written to {missing_results_path}"
         )
+        if not missing_results.empty:
+            print(
+                missing_results.groupby(["method", "problem_type"])
+                .size()
+                .rename("num_missing")
+                .reset_index()
+                .to_string(index=False)
+            )
 
     extra_subsets = [[subset] for subset in DATASET_SUBSETS[args.dataset]]
 
