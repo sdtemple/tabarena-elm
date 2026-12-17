@@ -255,6 +255,13 @@ if __name__ == "__main__":
         "the official TabArena paper baselines entirely (no S3 download; avoids "
         "comparing against results measured on different compute infrastructure).",
     )
+    parser.add_argument(
+        "--drop_incomplete_tasks",
+        action="store_true",
+        help="Drop any (dataset, fold) task missing a result for at least one compared "
+        "method, instead of raising. Dropped tasks are written to "
+        "dropped_incomplete_tasks.csv next to each leaderboard.",
+    )
 
     args = parser.parse_args()
     results_dir = Path(args.results_dir)
@@ -313,6 +320,7 @@ if __name__ == "__main__":
         extra_subsets=extra_subsets,
         cache_path=args.cache_path,
         include_paper_results=not args.no_paper_comparison,
+        drop_incomplete_tasks=args.drop_incomplete_tasks,
     )
 
     df = pd.concat(df)

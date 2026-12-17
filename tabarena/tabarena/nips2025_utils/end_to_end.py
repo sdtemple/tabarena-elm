@@ -420,6 +420,7 @@ class EndToEndResults:
         extra_results: pd.DataFrame = None,
         remove_imputed: bool = False,
         include_paper_results: bool = True,
+        drop_incomplete_tasks: bool = False,
     ) -> pd.DataFrame:
         """Compare results on TabArena leaderboard.
 
@@ -437,6 +438,9 @@ class EndToEndResults:
                 entirely (no S3 download, and no cross-infrastructure comparison). This
                 also skips filling in missing-task scores against the paper's RandomForest
                 baseline, since that fetch needs the same paper results from S3.
+            drop_incomplete_tasks (bool): If True, drop any (dataset, fold) task that is
+                missing a result for at least one compared method, instead of raising.
+                Dropped tasks are written to `dropped_incomplete_tasks.csv` in `output_dir`.
         """
         results = self.get_results(
             new_result_prefix=new_result_prefix,
@@ -460,6 +464,7 @@ class EndToEndResults:
             tabarena_context_kwargs=tabarena_context_kwargs,
             remove_imputed=remove_imputed,
             include_paper_results=include_paper_results,
+            drop_incomplete_tasks=drop_incomplete_tasks,
         )
 
     def get_results(

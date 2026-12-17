@@ -217,6 +217,32 @@ class TabArenaEvaluator:
     def _rename_dict(cls) -> dict:
         return {}
 
+    def _drop_incomplete_tasks(self, df_results: pd.DataFrame) -> pd.DataFrame:
+        """Drop (dataset, fold) tasks that are missing a result for at least one method.
+
+        Writes the dropped tasks to `dropped_incomplete_tasks.csv` in `self.output_dir`
+        so they remain visible after being excluded from the leaderboard.
+        """
+        task_cols = ["dataset", "fold"]
+        n_methods = df_results[self.method_col].nunique()
+        methods_per_task = df_results.groupby(task_cols)[self.method_col].nunique()
+        incomplete_tasks = methods_per_task[methods_per_task < n_methods]
+        if len(incomplete_tasks) == 0:
+            return df_results
+
+        dropped = incomplete_tasks.reset_index().rename(columns={self.method_col: "num_methods_present"})
+        dropped["num_methods_expected"] = n_methods
+        print(
+            f"Dropping {len(dropped)} task(s) missing results for some methods "
+            f"(see dropped_incomplete_tasks.csv):\n{dropped}"
+        )
+        save_pd.save(path=f"{self.output_dir}/dropped_incomplete_tasks.csv", df=dropped)
+
+        complete_tasks = methods_per_task[methods_per_task == n_methods].index
+        return df_results[
+            pd.MultiIndex.from_frame(df_results[task_cols]).isin(complete_tasks)
+        ]
+
     def eval(
         self,
         df_results: pd.DataFrame,
@@ -239,6 +265,8 @@ class TabArenaEvaluator:
         plot_with_baselines: bool = False,
         plot_tuning_kwargs: dict | None = None,
         verbose: bool = True,
+        *,
+        drop_incomplete_tasks: bool = False,
     ) -> pd.DataFrame:
         if leaderboard_kwargs is None:
             leaderboard_kwargs = {}
@@ -406,6 +434,9 @@ class TabArenaEvaluator:
         leaderboard_kwargs.setdefault("baseline_method", calibration_framework)
         leaderboard_kwargs.setdefault("elo_kwargs", elo_kwargs)
         leaderboard_kwargs.setdefault("average_seeds", average_seeds)
+
+        if drop_incomplete_tasks:
+            df_results_rank_compare = self._drop_incomplete_tasks(df_results=df_results_rank_compare)
 
         leaderboard = tabarena.leaderboard(
             data=df_results_rank_compare,

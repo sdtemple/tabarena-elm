@@ -25,6 +25,7 @@ def compare_on_tabarena(
     tmp_treat_tasks_independently: bool = False,
     leaderboard_kwargs: dict | None = None,
     include_paper_results: bool = True,
+    drop_incomplete_tasks: bool = False,
     **kwargs,
 ) -> pd.DataFrame:
     output_dir = Path(output_dir)
@@ -99,6 +100,7 @@ def compare_on_tabarena(
         tmp_treat_tasks_independently=tmp_treat_tasks_independently,
         leaderboard_kwargs=leaderboard_kwargs,
         method_rename_map=method_rename_map,
+        drop_incomplete_tasks=drop_incomplete_tasks,
         **kwargs,
     )
 
@@ -116,6 +118,8 @@ def compare(
     leaderboard_kwargs: dict | None = None,
     remove_imputed: bool = False,
     method_rename_map: dict | None = None,
+    *,
+    drop_incomplete_tasks: bool = False,
     **kwargs,
 ):
     df_results = prepare_data(
@@ -147,6 +151,7 @@ def compare(
         average_seeds=average_seeds,
         tmp_treat_tasks_independently=tmp_treat_tasks_independently,
         leaderboard_kwargs=leaderboard_kwargs,
+        drop_incomplete_tasks=drop_incomplete_tasks,
         **kwargs,
     )
 

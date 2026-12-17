@@ -28,6 +28,7 @@ def run_eval_for_new_models(
     extra_subsets: None | list[list[str]] = None,
     cache_path: str | None = None,
     include_paper_results: bool = True,
+    drop_incomplete_tasks: bool = False,
 ) -> None:
     """Run evaluation for a custom model on TabArena.
 
@@ -39,6 +40,9 @@ def run_eval_for_new_models(
         cache_path: Optional path to the cache directory on the filesystem.
         include_paper_results: If False, compare `models` only against each other,
             skipping the official TabArena paper baselines (no S3 download needed).
+        drop_incomplete_tasks: If True, drop any (dataset, fold) task missing a result
+            for at least one compared method, instead of raising. Dropped tasks are
+            written to `dropped_incomplete_tasks.csv` next to each leaderboard.
 
     """
     if cache_path is not None:
@@ -97,6 +101,7 @@ def run_eval_for_new_models(
             subset=_subset,
             tabarena_context_kwargs=dict(include_unverified=True),
             include_paper_results=include_paper_results,
+            drop_incomplete_tasks=drop_incomplete_tasks,
         )
         leaderboard_website = format_leaderboard(df_leaderboard=leaderboard)
         print(leaderboard_website.to_markdown(index=False))
