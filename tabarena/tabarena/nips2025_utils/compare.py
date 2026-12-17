@@ -199,6 +199,7 @@ def prepare_data(
         df_results["config_type"] = np.nan
     if "imputed" not in df_results.columns:
         df_results["imputed"] = False
+    df_results["imputed"] = df_results["imputed"].fillna(value=False).astype(bool)
 
     if isinstance(fillna, str):
         fillna = df_results[df_results["method"] == fillna]
