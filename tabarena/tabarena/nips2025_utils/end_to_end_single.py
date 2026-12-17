@@ -698,6 +698,16 @@ class EndToEndResultsSingle:
             if method_metadata.can_hpo != method_metadata_other.can_hpo:
                 method_metadata.can_hpo = True
                 method_metadata_other.can_hpo = True
+            if method_metadata.compute != method_metadata_other.compute:
+                # Different task/fold groups of the same method can independently
+                # infer "gpu" vs "cpu" (see `_from_raw_config`); treat the method as
+                # "gpu" overall if any group used a GPU.
+                merged_compute = "gpu" if "gpu" in (
+                    method_metadata.compute, method_metadata_other.compute
+                ) else "cpu"
+                method_metadata.compute = merged_compute
+                method_metadata_other = copy.deepcopy(method_metadata_other)
+                method_metadata_other.compute = merged_compute
             if method_metadata.__dict__ != method_metadata_other.__dict__:
                 diffs = {
                     k: (v, method_metadata_other.__dict__.get(k))
