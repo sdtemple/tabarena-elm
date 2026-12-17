@@ -54,12 +54,7 @@ def run_eval_for_new_models(
             cls = model.method
             print(f"[{i}/{num_models}] Starting method '{cls}' (path_raw={model.path_raw})...")
             start_time = time.monotonic()
-            end_to_end = EndToEndSingle.from_path_raw(
-                path_raw=model.path_raw / "data",
-                name_suffix=model.new_result_prefix,
-                artifact_name=model.new_result_prefix,
-                method = cls,
-            )
+            # `from_path_raw` loads everything into memory and caches the full raw/processed repo; this avoids both.
             end_to_end_result = EndToEndSingle.from_path_raw_to_results(
                 path_raw=model.path_raw / "data",
                 name_prefix_raw=model.method,
@@ -68,11 +63,11 @@ def run_eval_for_new_models(
                 method = cls,
                 num_cpus=8,
             )
-            df.append(end_to_end.model_results)
+            df.append(end_to_end_result.model_results)
             elapsed = time.monotonic() - start_time
             print(
                 f"[{i}/{num_models}] Completed method '{cls}' in {elapsed:.1f}s "
-                f"({len(end_to_end.model_results)} result rows)"
+                f"({len(end_to_end_result.model_results)} result rows)"
             )
             method_name_from_metadata = end_to_end_result.method_metadata.method
             if model.new_result_prefix is not None:
