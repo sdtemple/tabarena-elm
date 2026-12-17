@@ -24,6 +24,7 @@ def compare_on_tabarena(
     remove_imputed: bool = False,
     tmp_treat_tasks_independently: bool = False,
     leaderboard_kwargs: dict | None = None,
+    include_paper_results: bool = True,
     **kwargs,
 ) -> pd.DataFrame:
     output_dir = Path(output_dir)
@@ -49,8 +50,10 @@ def compare_on_tabarena(
                     )
                 method_rename_map[m.config_type] = display_name
 
-    paper_results = tabarena_context.load_results_paper(
-        download_results="auto",
+    paper_results = (
+        tabarena_context.load_results_paper(download_results="auto")
+        if include_paper_results
+        else None
     )
 
     if new_results is not None:
@@ -59,7 +62,8 @@ def compare_on_tabarena(
             new_results["method_subtype"] = np.nan
 
     if new_results is not None:
-        df_results = pd.concat([paper_results, new_results], ignore_index=True)
+        results_to_concat = [r for r in [paper_results, new_results] if r is not None]
+        df_results = pd.concat(results_to_concat, ignore_index=True)
     else:
         df_results = paper_results
 

@@ -27,6 +27,7 @@ def run_eval_for_new_models(
     fig_output_dir: Path,
     extra_subsets: None | list[list[str]] = None,
     cache_path: str | None = None,
+    include_paper_results: bool = True,
 ) -> None:
     """Run evaluation for a custom model on TabArena.
 
@@ -36,6 +37,8 @@ def run_eval_for_new_models(
         extra_subsets: list of optional subsets of the TabArena dataset to evaluate on.
             Each element is a subset description as a list of strings.
         cache_path: Optional path to the cache directory on the filesystem.
+        include_paper_results: If False, compare `models` only against each other,
+            skipping the official TabArena paper baselines (no S3 download needed).
 
     """
     if cache_path is not None:
@@ -93,6 +96,7 @@ def run_eval_for_new_models(
             output_dir=_fig_output_dir,
             subset=_subset,
             tabarena_context_kwargs=dict(include_unverified=True),
+            include_paper_results=include_paper_results,
         )
         leaderboard_website = format_leaderboard(df_leaderboard=leaderboard)
         print(leaderboard_website.to_markdown(index=False))

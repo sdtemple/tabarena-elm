@@ -419,6 +419,7 @@ class EndToEndResults:
         tabarena_context_kwargs: dict | None = None,
         extra_results: pd.DataFrame = None,
         remove_imputed: bool = False,
+        include_paper_results: bool = True,
     ) -> pd.DataFrame:
         """Compare results on TabArena leaderboard.
 
@@ -431,12 +432,17 @@ class EndToEndResults:
             new_result_prefix (str | None): If not None, add a prefix to the new
                 results to distinguish new results from the original TabArena results.
                 Use this, for example, if you re-run a model from TabArena.
+            include_paper_results (bool): If False, compare only against the methods in
+                `results`/`extra_results`, skipping the official TabArena paper baselines
+                entirely (no S3 download, and no cross-infrastructure comparison). This
+                also skips filling in missing-task scores against the paper's RandomForest
+                baseline, since that fetch needs the same paper results from S3.
         """
         results = self.get_results(
             new_result_prefix=new_result_prefix,
             use_artifact_name_in_prefix=use_artifact_name_in_prefix,
             use_model_results=use_model_results,
-            fillna=not only_valid_tasks,
+            fillna=include_paper_results and not only_valid_tasks,
         )
 
         # FIXME: TMP
@@ -453,6 +459,7 @@ class EndToEndResults:
             leaderboard_kwargs=leaderboard_kwargs,
             tabarena_context_kwargs=tabarena_context_kwargs,
             remove_imputed=remove_imputed,
+            include_paper_results=include_paper_results,
         )
 
     def get_results(

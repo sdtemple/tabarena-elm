@@ -240,6 +240,21 @@ if __name__ == "__main__":
         "That scan can be slow on a large/networked results_dir; use this to go "
         "straight to evaluation.",
     )
+    parser.add_argument(
+        "--cache_path",
+        type=str,
+        default=None,
+        help="Optional TABARENA_CACHE directory. On an offline compute node, this must "
+        "already contain the official paper results (see prefetch_paper_results.py, run "
+        "once from a node with internet access, pointed at this same path).",
+    )
+    parser.add_argument(
+        "--no_paper_comparison",
+        action="store_true",
+        help="Compare only the methods in --results_dir against each other, skipping "
+        "the official TabArena paper baselines entirely (no S3 download; avoids "
+        "comparing against results measured on different compute infrastructure).",
+    )
 
     args = parser.parse_args()
     results_dir = Path(args.results_dir)
@@ -296,6 +311,8 @@ if __name__ == "__main__":
         models,
         fig_output_dir=fig_dir,
         extra_subsets=extra_subsets,
+        cache_path=args.cache_path,
+        include_paper_results=not args.no_paper_comparison,
     )
 
     df = pd.concat(df)
