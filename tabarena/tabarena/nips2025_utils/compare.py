@@ -28,6 +28,10 @@ def compare_on_tabarena(
     **kwargs,
 ) -> pd.DataFrame:
     output_dir = Path(output_dir)
+    if not include_paper_results and fillna == "RF (default)":
+        # The default calibration baseline is a paper result; without paper results
+        # present, filtering to it would silently resolve to an empty DataFrame.
+        fillna = None
     if tabarena_context is None:
         if tabarena_context_kwargs is None:
             tabarena_context_kwargs = {}
