@@ -128,9 +128,9 @@ class ELMGPUBase(AbstractModel):
     def _set_default_params(self):
         """Default parameters for the model."""
         default_params = {
-            "hidden_layer_sizes": (100,),
-            "activation": "identity",
-            "weight_init": "uniform",
+            "hidden_layer_sizes": (128,),
+            "activation": "relu",
+            "weight_init": "lecun_normal",
             "direct_links": False,
             "random_state": self.model_random_seed if hasattr(self, "model_random_seed") else 0,
             "ridge_alpha": 0.1,
