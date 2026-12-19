@@ -85,7 +85,7 @@ class ELMPRBase(AbstractModel):
     def _set_default_params(self):
         """Default parameters for the model."""
         default_params = {
-            "hidden_layer_sizes": (128,),
+            "hidden_layer_sizes": (512,),
             "activation": "relu",
             "weight_init": "lecun_normal",
             "direct_links": False,
