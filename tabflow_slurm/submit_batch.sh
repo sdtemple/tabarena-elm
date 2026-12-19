@@ -59,7 +59,7 @@ if (( NEXT_START <= FINAL )); then
     NEXT_JOB_ID=$(
         sbatch --parsable \
             --dependency="afterany:${ARRAY_JOB_ID}" \
-            "$0" "${NEXT_START}" "${FINAL}" "${EXPERIMENT}"
+            "$0" "${NEXT_START}" "${FINAL}" "${CHUNK_SIZE}" "${EXPERIMENT}" "${BASEPATH}" "${PARTIALPATH}" "${STORAGEPATH}"
     )
 
     echo "Queued controller${NEXT_JOB_ID} for tasks ${NEXT_START}-${FINAL}"
